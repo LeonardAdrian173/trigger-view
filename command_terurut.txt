@@ -1,0 +1,252 @@
+-- =====================================================
+-- DATABASE PERPUSTAKAAN - SCRIPT SQL TERURUT
+-- =====================================================
+
+-- =====================================================
+-- 1. MEMBUAT DATABASE
+-- =====================================================
+CREATE DATABASE db_perpus;
+USE db_perpus;
+
+-- =====================================================
+-- 2. MEMBUAT TABEL
+-- =====================================================
+
+-- Tabel user (peminjam)
+CREATE TABLE user (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    nama VARCHAR(35)
+);
+
+-- Tabel buku
+CREATE TABLE buku (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    judul VARCHAR(100),
+    stok INT,
+    status_stok ENUM('TERSEDIA', 'HABIS') DEFAULT 'TERSEDIA'
+);
+
+-- Tabel log_buku (untuk mencatat aktivitas buku)
+CREATE TABLE log_buku (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    buku_id INT,
+    aksi ENUM('DITAMBAH', 'DIHAPUS'),
+    judul VARCHAR(200),
+    waktu TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Tabel peminjaman
+CREATE TABLE peminjaman (
+    id INT PRIMARY KEY AUTO_INCREMENT,
+    buku_id INT,
+    user_id INT,
+    tanggal_pinjam DATE,
+    tanggal_kembali DATE,
+    status ENUM('DIPINJAM', 'DIKEMBALIKAN') DEFAULT 'DIPINJAM',
+    FOREIGN KEY (buku_id) REFERENCES buku(id),
+    FOREIGN KEY (user_id) REFERENCES user(id)
+);
+
+-- =====================================================
+-- 3. MEMBUAT VIEW
+-- =====================================================
+
+-- View untuk melihat data peminjaman lengkap
+CREATE VIEW view_peminjaman AS
+SELECT 
+    p.id,
+    u.nama AS nama_peminjam,
+    b.judul AS judul_buku,
+    p.tanggal_pinjam,
+    p.tanggal_kembali,
+    p.status
+FROM peminjaman p
+JOIN user u ON p.user_id = u.id
+JOIN buku b ON p.buku_id = b.id;
+
+-- View untuk melihat buku paling populer
+CREATE VIEW view_buku_populer AS
+SELECT 
+    b.judul,
+    COUNT(p.id) AS total_dipinjam
+FROM peminjaman p
+JOIN buku b ON p.buku_id = b.id
+GROUP BY b.id
+ORDER BY total_dipinjam DESC;
+
+-- View untuk melihat buku yang stoknya habis
+CREATE VIEW view_buku_habis AS
+SELECT * FROM buku WHERE stok = 0;
+
+-- =====================================================
+-- 4. MEMBUAT TRIGGER
+-- =====================================================
+
+-- Trigger: Cegah peminjaman jika stok = 0
+DELIMITER //
+CREATE TRIGGER cegah_stok_0
+BEFORE INSERT ON peminjaman
+FOR EACH ROW
+BEGIN
+    IF (SELECT stok FROM buku WHERE id = NEW.buku_id) <= 0 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Stok buku habis!';
+    END IF;
+END//
+DELIMITER ;
+
+-- Trigger: Kurangi stok saat ada peminjaman baru
+DELIMITER //
+CREATE TRIGGER kurangi_stok
+AFTER INSERT ON peminjaman
+FOR EACH ROW
+BEGIN
+    UPDATE buku SET stok = stok - 1 WHERE id = NEW.buku_id;
+END//
+DELIMITER ;
+
+-- Trigger: Tambah stok saat buku dikembalikan
+DELIMITER //
+CREATE TRIGGER tambah_stok
+AFTER UPDATE ON peminjaman
+FOR EACH ROW
+BEGIN
+    IF NEW.status = 'DIKEMBALIKAN' AND OLD.status = 'DIPINJAM' THEN
+        UPDATE buku SET stok = stok + 1 WHERE id = NEW.buku_id;
+    END IF;
+END//
+DELIMITER ;
+
+-- Trigger: Update status_stok otomatis
+DELIMITER //
+CREATE TRIGGER update_status_stok
+BEFORE UPDATE ON buku
+FOR EACH ROW
+BEGIN
+    SET NEW.status_stok = CASE WHEN NEW.stok = 0 THEN 'HABIS' ELSE 'TERSEDIA' END;
+END//
+DELIMITER ;
+
+-- Trigger: Log ketika buku ditambahkan
+DELIMITER //
+CREATE TRIGGER log_menambah_buku
+AFTER INSERT ON buku
+FOR EACH ROW
+BEGIN
+    INSERT INTO log_buku (buku_id, aksi, judul) VALUES (NEW.id, 'DITAMBAH', NEW.judul);
+END//
+DELIMITER ;
+
+-- Trigger: Log ketika buku dihapus
+DELIMITER //
+CREATE TRIGGER log_menghapus_buku
+AFTER DELETE ON buku
+FOR EACH ROW
+BEGIN
+    INSERT INTO log_buku (buku_id, aksi, judul) VALUES (OLD.id, 'DIHAPUS', OLD.judul);
+END//
+DELIMITER ;
+
+-- =====================================================
+-- 5. MENAMBAHKAN DATA
+-- =====================================================
+
+-- Insert data user
+INSERT INTO user (nama) VALUES 
+    ('Andi'), 
+    ('Budi'), 
+    ('Citra'), 
+    ('Dewi'), 
+    ('Eko');
+
+-- Insert data buku
+INSERT INTO buku (judul, stok, status_stok) VALUES 
+    ('Laskar Pelangi', 5, 'TERSEDIA'), 
+    ('Bumi Manusia', 3, 'TERSEDIA'), 
+    ('Atomic Habits', 2, 'TERSEDIA'), 
+    ('Clean Code', 1, 'TERSEDIA'), 
+    ('Harry Potter', 0, 'HABIS');
+
+-- =====================================================
+-- 6. MENAMPILKAN DATA
+-- =====================================================
+
+-- Tampilkan data user
+SELECT * FROM user;
+
+-- Tampilkan data buku
+SELECT * FROM buku;
+
+-- Tampilkan log_buku (menunjukkan trigger log_menambah_buku berjalan)
+SELECT * FROM log_buku;
+
+-- =====================================================
+-- 7. TEST TRIGGER - PEMINJAMAN
+-- =====================================================
+
+-- Insert peminjaman (trigger kurangi_stok akan berjalan)
+INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) VALUES 
+    (1, 1, '2026-04-01', '2026-04-07', 'DIPINJAM'),
+    (2, 2, '2026-04-02', '2026-04-08', 'DIPINJAM'),
+    (3, 3, '2026-04-03', '2026-04-09', 'DIPINJAM'),
+    (4, 4, '2026-04-04', '2026-04-10', 'DIPINJAM');
+
+-- Tampilkan buku setelah peminjaman (stok berkurang karena trigger)
+SELECT '=== STOK BUKU SETELAH PEMINJAMAN (trigger kurangi_stok) ===' AS info;
+SELECT * FROM buku;
+
+-- =====================================================
+-- 8. TEST TRIGGER - CEGAH STOK HABIS
+-- =====================================================
+
+-- Coba pinjam buku dengan stok 0 (trigger cegah_stok_0 akan memblokir)
+SELECT '=== TEST TRIGGER CEGAH STOK 0 ===' AS info;
+-- Query berikut akan menghasilkan ERROR: "Stok buku habis!"
+INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) 
+VALUES (5, 5, '2026-04-05', '2026-04-11', 'DIPINJAM');
+
+-- =====================================================
+-- 9. TEST TRIGGER - PENGEMBALIAN BUKU
+-- =====================================================
+
+-- Update status peminjaman menjadi DIKEMBALIKAN (trigger tambah_stok akan berjalan)
+UPDATE peminjaman SET status = 'DIKEMBALIKAN' WHERE id = 1;
+
+-- Tampilkan buku setelah pengembalian (stok bertambah karena trigger)
+SELECT '=== STOK BUKU SETELAH PENGEMBALIAN (trigger tambah_stok) ===' AS info;
+SELECT * FROM buku;
+
+-- =====================================================
+-- 10. TEST TRIGGER - UPDATE STATUS STOK
+-- =====================================================
+
+-- Update stok buku secara manual (trigger update_status_stok akan berjalan)
+UPDATE buku SET stok = 0 WHERE id = 1;
+
+SELECT '=== STATUS BUKU SETELAH STOK DIUBAH KE 0 (trigger update_status_stok) ===' AS info;
+SELECT * FROM buku;
+
+-- =====================================================
+-- 11. TEST TRIGGER - HAPUS BUKU
+-- =====================================================
+
+-- Hapus peminjaman terkait dulu (karena foreign key)
+DELETE FROM peminjaman WHERE buku_id = 5;
+
+-- Hapus buku (trigger log_menghapus_buku akan berjalan)
+DELETE FROM buku WHERE id = 5;
+
+SELECT '=== LOG BUKU SETELAH HAPUS (trigger log_menghapus_buku) ===' AS info;
+SELECT * FROM log_buku;
+
+-- =====================================================
+-- 12. MENAMPILKAN VIEW
+-- =====================================================
+
+SELECT '=== VIEW PEMINJAMAN ===' AS info;
+SELECT * FROM view_peminjaman;
+
+SELECT '=== VIEW BUKU POPULER ===' AS info;
+SELECT * FROM view_buku_populer;
+
+SELECT '=== VIEW BUKU HABIS ===' AS info;
+SELECT * FROM view_buku_habis;

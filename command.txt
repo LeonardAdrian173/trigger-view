@@ -1,0 +1,385 @@
+
+C:\laragon\www
+λ mysql -u root -p
+Enter password:
+Welcome to the MySQL monitor.  Commands end with ; or \g.
+Your MySQL connection id is 116
+Server version: 8.4.3 MySQL Community Server - GPL
+
+Copyright (c) 2000, 2024, Oracle and/or its affiliates.
+
+Oracle is a registered trademark of Oracle Corporation and/or its
+affiliates. Other names may be trademarks of their respective
+owners.
+
+Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
+
+mysql> create database db_perpus;
+Query OK, 1 row affected (0.01 sec)
+
+mysql> use db_perpus;
+Database changed
+mysql> create table user(
+    -> id INT PRIMARY KEY AUTO_INCREMENT,
+    -> nama VARCHAR(35)
+    -> );
+Query OK, 0 rows affected (0.04 sec)
+
+mysql> create table buku(
+    -> id INT PRIMARY KEY AUTO_INCREMENT,
+    -> judul VARCHAR(100),
+    -> stok INT,
+    -> status_stok ENUM("TERSEDIA", "HABIS") DEFAULT "TERSEDIA"
+    -> );
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> CREATE TABLE peminjaman(
+    -> id INT PRIMARY KEY AUTO_INCREMENT,
+    -> buku_id INT,
+    -> peminjam_id INT,
+    -> tanggal_pinjam DATE,
+    -> tanggal_kembali DATE,
+    -> status ENUM("DIPINJAM", "DIKEMBALIKAN") DEFAULT "DIPINJAM",
+    -> FOREIGN KEY (buku_id) REFERENCES buku(id),
+    -> FOREIGN KEY (peminjam_id) REFERENCES peminjam(id)
+    -> );
+ERROR 1824 (HY000): Failed to open the referenced table 'peminjam'
+mysql> CREATE TABLE peminjaman(
+    -> id INT PRIMARY KEY AUTO_INCREMENT,
+    -> buku_id INT,
+    -> peminjam_id INT,
+    -> tanggal_pinjam DATE,
+    -> ^C
+mysql> CREATE TABLE peminjaman(
+    -> id INT PRIMARY KEY AUTO_INCREMENT,
+    -> buku_id INT,
+    -> user_id INT,
+    -> tanggal_pinjam DATE,
+    -> tanggal_kembali DATE,
+    -> status ENUM("DIPINJAM", "DIKEMBALIKAN") DEFAULT "DIPINJAM",
+    -> FOREIGN KEY (buku_id) REFERENCES buku(id),
+    -> FOREIGN KEY (peminjam_id) REFERENCES user(id)
+    -> );
+ERROR 1072 (42000): Key column 'peminjam_id' doesn't exist in table
+mysql> CREATE TABLE peminjaman(
+    -> id INT PRIMARY KEY AUTO_INCREMENT,
+    -> buku_id INT,
+    -> user_id INT,
+    -> tanggal_pinjam DATE,
+    -> tanggal_kembali DATE,
+    -> status ENUM("DIPINJAM", "DIKEMBALIKAN") DEFAULT "DIPINJAM",
+    -> FOREIGN KEY (buku_id) REFERENCES buku(id),
+    -> FOREIGN KEY (user_id) REFERENCES user(id)
+    -> );
+Query OK, 0 rows affected (0.03 sec)
+
+mysql> CREATE TRIGGER kurangi_stok
+    -> AFTER INSERT ON peminjaman
+    -> FOR EACH ROW
+    -> UPDATE BUKU SET stok = stok - 1 WHERE id = NEW.buku_id;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> CREATE TRIGGER tambah_stok
+    -> AFTER UPDATE ON peminjaman
+    -> FOR EACH ROW
+    -> UPDATE buku SET stok = stok + (NEW.status = "dikembalikan" AND OLD.status = "dipinjam") WHERE id = NEW.buku_id;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> CREATE TRIGGER update_status_stok
+    -> AFTER UPDATE ON buku
+    -> FOR EACH ROW
+    -> UPDATE buku SET status_stok = IF(stok=0, "HABIS", "TERSEDIA") WHERE id = NEW.id;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> CREATE TABLE log_buku (
+    -> id INT^C
+mysql> CREATE TABLE log_buku (
+    -> id INT AUTO_INCREMENT PRIMARY KEY,
+    -> buku_id INT,
+    -> aksi ENUM("DITAMBAH", "DIHAPUS"),
+    -> judul VARCHAR(200),
+    -> waktu TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    -> );
+Query OK, 0 rows affected (0.03 sec)
+
+mysql>
+mysql> CREATE VIEW view_peminjaman AS SELECT     p.id,     pem.nama AS nama_peminjam,     b.judul AS judul_buku,     p.tanggal_pinjam,     p.tanggal_kembali,     p.status FROM peminjaman p JOIN peminjam pem ON p.peminjam_id = pem.id JOIN buku b ON p.buku_id = b.id;
+ERROR 1146 (42S02): Table 'db_perpus.peminjam' doesn't exist
+mysql> CREATE VIEW view_peminjaman AS SELECT     p.id,     pem.nama AS nama_peminjam,     b.judul AS judul_buku,     p.tanggal_pinjam,     p.tanggal_kembali,     p.status FROM peminjaman p JOIN user pem ON p.peminjam_id = pem.id JOIN buku b ON p.buku_id = b.id;
+ERROR 1054 (42S22): Unknown column 'p.peminjam_id' in 'on clause'
+mysql> CREATE VIEW view_peminjaman AS SELECT     p.id,     pem.nama AS nama_peminjam,     b.judul AS judul_buku,     p.tanggal_pinjam,     p.tanggal_kembali,     p.status FROM peminjaman p JOIN user pem ON p.id = pem.id JOIN buku b ON p.buku_id = b.id;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> CREATE VIEW view_buku_populer AS SELECT     b.judul,     COUNT(p.id) AS total_dipinjam FROM peminjaman p JOIN buku b ON p.buku_id = b.id GROUP BY b.id ORDER BY total_dipinjam DESC;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> CREATE VIEW view_buku_habis AS SELECT * FROM buku WHERE stok = 0;
+Query OK, 0 rows affected (0.01 sec)
+
+mysql> INSERT INTO buku (judul, stok, status_stok) VALUES ('Laskar Pelangi', 5, 'tersedia'), ('Bumi Manusia', 3, 'tersedia'), ('Atomic Habits', 2, 'tersedia'), ('Clean Code', 1, 'tersedia'), ('Harry Potter', 0, 'habis');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql> INSERT INTO peminjam (nama) VALUES ('Andi'), ('Budi'), ('Citra'), ('Dewi'), ('Eko');
+ERROR 1146 (42S02): Table 'db_perpus.peminjam' doesn't exist
+mysql> INSERT INTO user (nama) VALUES ('Andi'), ('Budi'), ('Citra'), ('Dewi'), ('Eko');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql> UPDATE buku SET stok = 10 WHERE id = 1;
+ERROR 1442 (HY000): Can't update table 'buku' in stored function/trigger because it is already used by statement which invoked this stored function/trigger.
+mysql> UPDATE buku SET stok = 10 WHERE id = 1;
+Query OK, 1 row affected (0.01 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> UPDATE buku SET judul = 'Clean Code Revised' WHERE id = 4;
+Query OK, 1 row affected (0.01 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+
+mysql> DELETE FROM peminjaman; DELETE FROM buku; DELETE FROM peminjam;
+Query OK, 0 rows affected (0.01 sec)
+
+Query OK, 5 rows affected (0.01 sec)
+
+ERROR 1146 (42S02): Table 'db_perpus.peminjam' doesn't exist
+mysql> DELETE FROM peminjaman; DELETE FROM buku; DELETE FROM user;
+Query OK, 0 rows affected (0.00 sec)
+
+Query OK, 0 rows affected (0.00 sec)
+
+Query OK, 5 rows affected (0.01 sec)
+
+mysql> INSERT INTO buku (judul, stok, status_stok) VALUES ('Laskar Pelangi', 5, 'tersedia'), ('Bumi Manusia', 3, 'tersedia'), ('Atomic Habits', 2, 'tersedia'), ('Clean Code', 1, 'tersedia'), ('Harry Potter', 0, 'habis');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql> INSERT INTO peminjam (nama) VALUES ('Andi'), ('Budi'), ('Citra'), ('Dewi'), ('Eko');
+ERROR 1146 (42S02): Table 'db_perpus.peminjam' doesn't exist
+mysql> INSERT INTO user (nama) VALUES ('Andi'), ('Budi'), ('Citra'), ('Dewi'), ('Eko');
+Query OK, 5 rows affected (0.01 sec)
+Records: 5  Duplicates: 0  Warnings: 0
+
+mysql> select * from buku;
++----+----------------+------+-------------+
+| id | judul          | stok | status_stok |
++----+----------------+------+-------------+
+|  6 | Laskar Pelangi |    5 | TERSEDIA    |
+|  7 | Bumi Manusia   |    3 | TERSEDIA    |
+|  8 | Atomic Habits  |    2 | TERSEDIA    |
+|  9 | Clean Code     |    1 | TERSEDIA    |
+| 10 | Harry Potter   |    0 | HABIS       |
++----+----------------+------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> INSERT INTO peminjaman (buku_id, peminjam_id, tanggal_pinjam, tanggal_kembali, status) VALUES (1, 1, '2026-04-01', '2026-04-07', 'dipinjam'), (2, 2, '2026-04-02', '2026-04-08', 'dipinjam'), (3, 3, '2026-04-03', '2026-04-09', 'dipinjam'), (4, 4, '2026-04-04', '2026-04-10', 'dipinjam'), (1, 5, '2026-04-05', '2026-04-11', 'dipinjam');
+ERROR 1054 (42S22): Unknown column 'peminjam_id' in 'field list'
+mysql> INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) VALUES (1, 1, '2026-04-01', '2026-04-07', 'dipinjam'), (2, 2, '2026-04-02', '2026-04-08', 'dipinjam'), (3, 3, '2026-04-03', '2026-04-09', 'dipinjam'), (4, 4, '2026-04-04', '2026-04-10', 'dipinjam'), (1, 5, '2026-04-05', '2026-04-11', 'dipinjam');
+ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`db_perpus`.`peminjaman`, CONSTRAINT `peminjaman_ibfk_1` FOREIGN KEY (`buku_id`) REFERENCES `buku` (`id`))
+mysql> describe user;
++-------+-------------+------+-----+---------+----------------+
+| Field | Type        | Null | Key | Default | Extra          |
++-------+-------------+------+-----+---------+----------------+
+| id    | int         | NO   | PRI | NULL    | auto_increment |
+| nama  | varchar(35) | YES  |     | NULL    |                |
++-------+-------------+------+-----+---------+----------------+
+2 rows in set (0.00 sec)
+
+mysql> describe buku;
++-------------+--------------------------+------+-----+----------+----------------+
+| Field       | Type                     | Null | Key | Default  | Extra          |
++-------------+--------------------------+------+-----+----------+----------------+
+| id          | int                      | NO   | PRI | NULL     | auto_increment |
+| judul       | varchar(100)             | YES  |     | NULL     |                |
+| stok        | int                      | YES  |     | NULL     |                |
+| status_stok | enum('TERSEDIA','HABIS') | YES  |     | TERSEDIA |                |
++-------------+--------------------------+------+-----+----------+----------------+
+4 rows in set (0.00 sec)
+
+mysql> describe peminjaman;
++-----------------+---------------------------------+------+-----+----------+----------------+
+| Field           | Type                            | Null | Key | Default  | Extra          |
++-----------------+---------------------------------+------+-----+----------+----------------+
+| id              | int                             | NO   | PRI | NULL     | auto_increment |
+| buku_id         | int                             | YES  | MUL | NULL     |                |
+| user_id         | int                             | YES  | MUL | NULL     |                |
+| tanggal_pinjam  | date                            | YES  |     | NULL     |                |
+| tanggal_kembali | date                            | YES  |     | NULL     |                |
+| status          | enum('DIPINJAM','DIKEMBALIKAN') | YES  |     | DIPINJAM |                |
++-----------------+---------------------------------+------+-----+----------+----------------+
+6 rows in set (0.00 sec)
+
+mysql> INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) VALUES (6, 1, '2026-04-01', '2026-04-07', 'DIPINJAM'), (7, 2, '2026-04-02', '2026-04-08', 'DIPINJAM'), (8, 3, '2026-04-03', '2026-04-09', 'DIPINJAM'), (9, 4, '2026-04-04', '2026-04-10', 'DIPINJAM');
+ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`db_perpus`.`peminjaman`, CONSTRAINT `peminjaman_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`))
+mysql> mysql> INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) VALUES (6, 1, '2026-04-01', '2026-04-07', 'DIPINJAM'), (7, 2, '2026-04-02', '2026-04-08', 'DIPINJAM'), (8, 3, '2026-04-03', '2026-04-09', 'DIPINJAM'), (9, 4, '2026-04-04', '2026-04-10', 'DIPINJAM'); ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`db_perpus`.`peminjaman`, CONSTRAINT `peminjaman_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `user` (`id`))
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'mysql> INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali' at line 1
+    -> ;
+ERROR 1064 (42000): You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near 'ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint f' at line 1
+mysql> select * from user
+    -> ;
++----+-------+
+| id | nama  |
++----+-------+
+|  6 | Andi  |
+|  7 | Budi  |
+|  8 | Citra |
+|  9 | Dewi  |
+| 10 | Eko   |
++----+-------+
+5 rows in set (0.00 sec)
+
+mysql> SELECT * FROM buku;
++----+----------------+------+-------------+
+| id | judul          | stok | status_stok |
++----+----------------+------+-------------+
+|  6 | Laskar Pelangi |    5 | TERSEDIA    |
+|  7 | Bumi Manusia   |    3 | TERSEDIA    |
+|  8 | Atomic Habits  |    2 | TERSEDIA    |
+|  9 | Clean Code     |    1 | TERSEDIA    |
+| 10 | Harry Potter   |    0 | HABIS       |
++----+----------------+------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) VALUES (6, 6, '2026-04-01', '2026-04-07', 'DIPINJAM'), (7, 7, '2026-04-02', '2026-04-08', 'DIPINJAM'), (8, 8, '2026-04-03', '2026-04-09', 'DIPINJAM'), (9, 9, '2026-04-04', '2026-04-10', 'DIPINJAM');
+Query OK, 4 rows affected (0.01 sec)
+Records: 4  Duplicates: 0  Warnings: 0
+
+mysql> select * from buku
+    -> ;
++----+----------------+------+-------------+
+| id | judul          | stok | status_stok |
++----+----------------+------+-------------+
+|  6 | Laskar Pelangi |    4 | TERSEDIA    |
+|  7 | Bumi Manusia   |    2 | TERSEDIA    |
+|  8 | Atomic Habits  |    1 | TERSEDIA    |
+|  9 | Clean Code     |    0 | HABIS       |
+| 10 | Harry Potter   |    0 | HABIS       |
++----+----------------+------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> INSERT INTO peminjaman (buku_id, user_id, tanggal_pinjam, tanggal_kembali, status) VALUES (10, 10, '2026-04-04', '2026-04-10', 'DIPINJAM');
+ERROR 1644 (45000): Stok buku habis!
+mysql> UPDATE buku SET stok = 10 WHERE id = 10;
+Query OK, 1 row affected (0.01 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> select * from buku;
++----+----------------+------+-------------+
+| id | judul          | stok | status_stok |
++----+----------------+------+-------------+
+|  6 | Laskar Pelangi |    4 | TERSEDIA    |
+|  7 | Bumi Manusia   |    2 | TERSEDIA    |
+|  8 | Atomic Habits  |    1 | TERSEDIA    |
+|  9 | Clean Code     |    0 | HABIS       |
+| 10 | Harry Potter   |   10 | TERSEDIA    |
++----+----------------+------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> UPDATE buku SET judul = 'Clean Code Revised' WHERE id = 6;
+Query OK, 1 row affected (0.01 sec)
+Rows matched: 1  Changed: 1  Warnings: 0
+
+mysql> select * from buku;
++----+--------------------+------+-------------+
+| id | judul              | stok | status_stok |
++----+--------------------+------+-------------+
+|  6 | Clean Code Revised |    4 | TERSEDIA    |
+|  7 | Bumi Manusia       |    2 | TERSEDIA    |
+|  8 | Atomic Habits      |    1 | TERSEDIA    |
+|  9 | Clean Code         |    0 | HABIS       |
+| 10 | Harry Potter       |   10 | TERSEDIA    |
++----+--------------------+------+-------------+
+5 rows in set (0.00 sec)
+
+mysql> select * from log_buku;
++----+---------+----------+--------------------+---------------------+
+| id | buku_id | aksi     | judul              | waktu               |
++----+---------+----------+--------------------+---------------------+
+|  1 |       1 | DITAMBAH | Laskar Pelangi     | 2026-04-08 13:56:51 |
+|  2 |       2 | DITAMBAH | Bumi Manusia       | 2026-04-08 13:56:51 |
+|  3 |       3 | DITAMBAH | Atomic Habits      | 2026-04-08 13:56:51 |
+|  4 |       4 | DITAMBAH | Clean Code         | 2026-04-08 13:56:51 |
+|  5 |       5 | DITAMBAH | Harry Potter       | 2026-04-08 13:56:51 |
+|  6 |       1 | DIHAPUS  | Laskar Pelangi     | 2026-04-08 14:04:47 |
+|  7 |       2 | DIHAPUS  | Bumi Manusia       | 2026-04-08 14:04:47 |
+|  8 |       3 | DIHAPUS  | Atomic Habits      | 2026-04-08 14:04:47 |
+|  9 |       4 | DIHAPUS  | Clean Code Revised | 2026-04-08 14:04:47 |
+| 10 |       5 | DIHAPUS  | Harry Potter       | 2026-04-08 14:04:47 |
+| 11 |       6 | DITAMBAH | Laskar Pelangi     | 2026-04-08 14:05:18 |
+| 12 |       7 | DITAMBAH | Bumi Manusia       | 2026-04-08 14:05:18 |
+| 13 |       8 | DITAMBAH | Atomic Habits      | 2026-04-08 14:05:18 |
+| 14 |       9 | DITAMBAH | Clean Code         | 2026-04-08 14:05:18 |
+| 15 |      10 | DITAMBAH | Harry Potter       | 2026-04-08 14:05:18 |
++----+---------+----------+--------------------+---------------------+
+15 rows in set (0.00 sec)
+
+mysql> DELETE FROM peminjaman WHERE buku_id = 6; DELETE FROM peminjaman WHERE buku_id = 7;  DELETE FROM buku WHERE id = 6; DELETE FROM buku WHERE id = 7;
+Query OK, 1 row affected (0.01 sec)
+
+Query OK, 1 row affected (0.00 sec)
+
+Query OK, 1 row affected (0.00 sec)
+
+Query OK, 1 row affected (0.00 sec)
+
+mysql> SELECT * FROM log_buku;
++----+---------+----------+--------------------+---------------------+
+| id | buku_id | aksi     | judul              | waktu               |
++----+---------+----------+--------------------+---------------------+
+|  1 |       1 | DITAMBAH | Laskar Pelangi     | 2026-04-08 13:56:51 |
+|  2 |       2 | DITAMBAH | Bumi Manusia       | 2026-04-08 13:56:51 |
+|  3 |       3 | DITAMBAH | Atomic Habits      | 2026-04-08 13:56:51 |
+|  4 |       4 | DITAMBAH | Clean Code         | 2026-04-08 13:56:51 |
+|  5 |       5 | DITAMBAH | Harry Potter       | 2026-04-08 13:56:51 |
+|  6 |       1 | DIHAPUS  | Laskar Pelangi     | 2026-04-08 14:04:47 |
+|  7 |       2 | DIHAPUS  | Bumi Manusia       | 2026-04-08 14:04:47 |
+|  8 |       3 | DIHAPUS  | Atomic Habits      | 2026-04-08 14:04:47 |
+|  9 |       4 | DIHAPUS  | Clean Code Revised | 2026-04-08 14:04:47 |
+| 10 |       5 | DIHAPUS  | Harry Potter       | 2026-04-08 14:04:47 |
+| 11 |       6 | DITAMBAH | Laskar Pelangi     | 2026-04-08 14:05:18 |
+| 12 |       7 | DITAMBAH | Bumi Manusia       | 2026-04-08 14:05:18 |
+| 13 |       8 | DITAMBAH | Atomic Habits      | 2026-04-08 14:05:18 |
+| 14 |       9 | DITAMBAH | Clean Code         | 2026-04-08 14:05:18 |
+| 15 |      10 | DITAMBAH | Harry Potter       | 2026-04-08 14:05:18 |
+| 16 |       6 | DIHAPUS  | Clean Code Revised | 2026-04-08 14:16:25 |
+| 17 |       7 | DIHAPUS  | Bumi Manusia       | 2026-04-08 14:16:25 |
++----+---------+----------+--------------------+---------------------+
+17 rows in set (0.00 sec)
+
+mysql>CREATE TRIGGER `cegah_stok_0` BEFORE INSERT ON `peminjaman` FOR EACH ROW IF (SELECT stok FROM buku WHERE id = NEW.buku_id) <= 0 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Stok buku habis!'; END IF;
+
+
+CREATE TRIGGER `log_menghapus_buku` AFTER DELETE ON `buku` FOR EACH ROW INSERT INTO log_buku (buku_id, aksi, judul) VALUES (OLD.id, 'DIHAPUS', OLD.judul);
+
+
+CREATE TRIGGER `log_menghapus_buku` AFTER INSERT ON `buku` FOR EACH ROW INSERT INTO log_buku (buku_id, aksi, judul) VALUES (OLD.id, 'DITAMBAH', OLD.judul);
+
+CREATE TRIGGER update_status_stok BEFORE UPDATE ON buku FOR EACH ROW SET NEW.status_stok = CASE WHEN NEW.stok = 0 THEN 'habis' ELSE 'tersedia' END;
+
+CREATE VIEW view_peminjaman AS
+SELECT 
+    p.id,
+    pem.nama AS nama_peminjam,
+    b.judul AS judul_buku,
+    p.tanggal_pinjam,
+    p.tanggal_kembali,
+    p.status
+FROM peminjaman p
+JOIN peminjam pem ON p.peminjam_id = pem.id
+JOIN buku b ON p.buku_id = b.id;
+
+
+CREATE VIEW view_buku_habis AS
+SELECT *
+FROM buku
+WHERE stok = 0;
+
+
+CREATE VIEW view_buku_populer AS
+SELECT 
+    b.judul,
+    COUNT(p.id) AS total_dipinjam
+FROM peminjaman p
+JOIN buku b ON p.buku_id = b.id
+GROUP BY b.id
+ORDER BY total_dipinjam DESC;
